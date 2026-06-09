@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pacaembu + MANN-HUMMEL</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'paca-blue': '#0A1E40',
+                        'paca-blue-light': '#1A365D',
+                        'paca-orange': '#FF6600',
+                        'paca-orange-light': '#FF8533',
+                        'bg-gray': '#F3F4F6'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #F3F4F6;
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        /* Custom scrollbar for table */
+        .table-container::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+    <!-- Top Navigation -->
+    <nav class="bg-paca-blue text-white shadow-lg border-b-4 border-paca-orange sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <i class="fa-solid fa-chart-pie text-paca-orange text-2xl"></i>
+                    <span class="font-bold text-xl tracking-wide uppercase">Pacaembu <span class="text-paca-orange">+</span> MANN-HUMMEL</span>
+                </div>
+                <div class="flex items-center">
+                    <span class="text-sm text-gray-300 mr-4 hidden md:block">Portal de Ações de Marketing</span>
+                    <label for="csv-upload" class="cursor-pointer bg-paca-orange hover:bg-paca-orange-light text-white font-semibold py-2 px-4 rounded shadow transition-colors flex items-center space-x-2">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Atualizar Dados (CSV)</span>
+                    </label>
+                    <input type="file" id="csv-upload" accept=".csv" class="hidden">
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Header Section -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end justify-between">
+            <div>
+                <h1 class="text-3xl font-bold text-paca-blue">Painel de Verbas e Ações</h1>
+                <p class="text-gray-500 mt-1" id="last-updated">Visualizando dados base de 2026</p>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- Saldo Disponível -->
+            <div class="bg-white rounded-xl p-6 border-l-4 border-green-500 shadow-sm card-hover">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Verba Disponível</p>
+                        <h2 class="text-3xl font-bold text-gray-800 mt-2" id="kpi-saldo">R$ 0,00</h2>
+                    </div>
+                    <div class="p-3 bg-green-50 rounded-full text-green-500">
+                        <i class="fa-solid fa-wallet text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Crédito -->
+            <div class="bg-white rounded-xl p-6 border-l-4 border-paca-blue shadow-sm card-hover">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Total de Entradas (Créditos)</p>
+                        <h2 class="text-3xl font-bold text-gray-800 mt-2" id="kpi-credito">R$ 0,00</h2>
+                    </div>
+                    <div class="p-3 bg-blue-50 rounded-full text-paca-blue">
+                        <i class="fa-solid fa-arrow-trend-up text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Débito -->
+            <div class="bg-white rounded-xl p-6 border-l-4 border-paca-orange shadow-sm card-hover">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Total Investido nas Ações</p>
+                        <h2 class="text-3xl font-bold text-gray-800 mt-2" id="kpi-debito">R$ 0,00</h2>
+                    </div>
+                    <div class="p-3 bg-orange-50 rounded-full text-paca-orange">
+                        <i class="fa-solid fa-bullhorn text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Donut Chart -->
+            <div class="bg-white rounded-xl shadow-sm p-6 lg:col-span-1">
+                <h3 class="text-lg font-bold text-paca-blue mb-4">Utilização da Verba</h3>
+                <div class="relative h-64 w-full flex justify-center items-center">
+                    <canvas id="budgetChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Bar Chart -->
+            <div class="bg-white rounded-xl shadow-sm p-6 lg:col-span-2">
+                <h3 class="text-lg font-bold text-paca-blue mb-4">Investimento por Ação de Marketing</h3>
+                <div class="relative h-64 w-full">
+                    <canvas id="actionsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tables Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Ações (Débitos) -->
+            <div class="bg-white rounded-xl shadow-sm lg:col-span-2 overflow-hidden flex flex-col h-full">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                    <h3 class="text-lg font-bold text-paca-blue">Detalhamento de Ações e Investimentos</h3>
+                    <span class="text-sm bg-paca-orange text-white py-1 px-3 rounded-full shadow-sm" id="count-acoes">0 ações</span>
+                </div>
+                <div class="overflow-x-auto table-container flex-grow">
+                    <table class="w-full whitespace-nowrap">
+                        <thead class="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider sticky top-0">
+                            <tr>
+                                <th class="px-6 py-4 text-left font-semibold">Data / Período</th>
+                                <th class="px-6 py-4 text-left font-semibold">Nome da Ação</th>
+                                <th class="px-6 py-4 text-left font-semibold">Status</th>
+                                <th class="px-6 py-4 text-right font-semibold">Valor Investido</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm" id="table-acoes">
+                            <!-- Filled by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Créditos -->
+            <div class="bg-white rounded-xl shadow-sm lg:col-span-1 overflow-hidden flex flex-col h-full">
+                <div class="p-6 border-b border-gray-100 bg-gray-50">
+                    <h3 class="text-lg font-bold text-paca-blue">Origem das Verbas</h3>
+                </div>
+                <div class="overflow-y-auto table-container flex-grow">
+                    <table class="w-full">
+                        <thead class="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider sticky top-0">
+                            <tr>
+                                <th class="px-6 py-4 text-left font-semibold">Descrição</th>
+                                <th class="px-6 py-4 text-right font-semibold">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm" id="table-creditos">
+                            <!-- Filled by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-gray-500 text-sm">
+            &copy; 2026 Pacaembu Autopeças. Dashboard de Marketing Integrado. Desenvolvido para facilitar o acompanhamento de verbas.
+        </div>
+    </footer>
+
+    <!-- Initial Data Payload injected by Python -->
+    <script>
+        const initialData = {"saldo_disponivel": 28463.083942558616, "total_credito": 122902.90394255862, "total_debito": 94439.82, "creditos": [{"desc": "Saldo verba 2025", "valor": 122902.90394255862}, {"desc": "1\u00ba trimestre/26 (Provisionado na Mann)", "valor": 65895.72416475}], "debitos": [{"data": "2026-01-16", "acao": "Sexta Foco", "valor": 10218.75, "status": "Realizado"}, {"data": "16/03 @ 20/03", "acao": "Itens FF semana consumidor 8%", "valor": 802.29, "status": "Realizado"}, {"data": "2026-03-27", "acao": "Sexta Foco + Itens FF", "valor": 918.74, "status": "Realizado"}, {"data": "01/01/26 @ 31/03/26", "acao": "Rebate Q 1 2026", "valor": 26462.77, "status": "Realizado"}, {"data": "01/02/26 @ 31/03/26", "acao": "Campanha Mann0226", "valor": 50472.21, "status": "Realizado"}, {"data": "01/05/26 @ 31/06/26", "acao": "Campanha Mann0526", "valor": 0.0, "status": "Pendente"}, {"data": "2026-05-22", "acao": "Sexta Foco + Itens FF", "valor": 4430.72, "status": "Realizado"}, {"data": "27/05 @ 29/05", "acao": "A\u00e7\u00e3o Itens FF 20%", "valor": 1134.34, "status": "Realizado"}, {"data": "08/06 @ 12/06", "acao": "Semana Foco Junina", "valor": 0.0, "status": "Pendente"}]};
+        let budgetChartInstance = null;
+        let actionsChartInstance = null;
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+        }
+
+        function renderDashboard(data) {
+            // KPIs
+            document.getElementById('kpi-saldo').innerText = formatCurrency(data.saldo_disponivel);
+            document.getElementById('kpi-credito').innerText = formatCurrency(data.total_credito);
+            document.getElementById('kpi-debito').innerText = formatCurrency(data.total_debito);
+
+            // Ações Table
+            const tbodyAcoes = document.getElementById('table-acoes');
+            tbodyAcoes.innerHTML = '';
+            let acoesAtivas = 0;
+            
+            data.debitos.forEach(deb => {
+                if(deb.acao && deb.acao.trim() !== '' && deb.acao !== 'Eventos Realizados') {
+                    acoesAtivas++;
+                    const statusClass = deb.status === 'Realizado' 
+                        ? 'bg-green-100 text-green-800 border-green-200' 
+                        : 'bg-yellow-100 text-yellow-800 border-yellow-200';
+                        
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-gray-600">${deb.data}</td>
+                        <td class="px-6 py-4 font-medium text-paca-blue">${deb.acao}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-1 text-xs font-semibold rounded-full border ${statusClass}">
+                                ${deb.status}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right font-bold text-gray-800">${formatCurrency(deb.valor)}</td>
+                    `;
+                    tbodyAcoes.appendChild(tr);
+                }
+            });
+            document.getElementById('count-acoes').innerText = `${acoesAtivas} Ações Registradas`;
+
+            // Créditos Table
+            const tbodyCreditos = document.getElementById('table-creditos');
+            tbodyCreditos.innerHTML = '';
+            data.creditos.forEach(cred => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-gray-700">${cred.desc}</td>
+                    <td class="px-6 py-4 text-right font-bold text-green-600">${formatCurrency(cred.valor)}</td>
+                `;
+                tbodyCreditos.appendChild(tr);
+            });
+
+            // Render Charts
+            renderCharts(data);
+        }
+
+        function renderCharts(data) {
+            // Colors
+            const colorPacaBlue = '#0A1E40';
+            const colorPacaOrange = '#FF6600';
+            const colorGray = '#E5E7EB';
+
+            // 1. Budget Donut Chart
+            const ctxBudget = document.getElementById('budgetChart').getContext('2d');
+            if (budgetChartInstance) budgetChartInstance.destroy();
+            
+            budgetChartInstance = new Chart(ctxBudget, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Investido (Débitos)', 'Disponível (Saldo)'],
+                    datasets: [{
+                        data: [data.total_debito, data.saldo_disponivel],
+                        backgroundColor: [colorPacaOrange, colorPacaBlue],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // 2. Actions Bar Chart
+            const ctxActions = document.getElementById('actionsChart').getContext('2d');
+            if (actionsChartInstance) actionsChartInstance.destroy();
+
+            // Filter out 0 value actions and sort descending
+            let chartAcoes = data.debitos.filter(d => d.valor > 0 && d.acao !== 'Eventos Realizados').sort((a,b) => b.valor - a.valor);
+            
+            actionsChartInstance = new Chart(ctxActions, {
+                type: 'bar',
+                data: {
+                    labels: chartAcoes.map(d => d.acao.length > 20 ? d.acao.substring(0,20)+'...' : d.acao),
+                    datasets: [{
+                        label: 'Investimento (R$)',
+                        data: chartAcoes.map(d => d.valor),
+                        backgroundColor: colorPacaBlue,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, grid: { borderDash: [4, 4] } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return formatCurrency(context.raw);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Parse local CSV file logic
+        function parsePacaembuCSV(results) {
+            const rows = results.data;
+            let newData = {
+                saldo_disponivel: 0,
+                total_credito: 0,
+                total_debito: 0,
+                creditos: [],
+                debitos: []
+            };
+
+            // Simplified Parsing matching python script logic
+            let debitoStart = false;
+
+            for(let i=0; i<rows.length; i++) {
+                let row = rows[i];
+                let rowStr = row.join(" ");
+                
+                // KPIs
+                if(rowStr.includes("Saldo disponível")) {
+                    let val = parseFloat(String(row[5]).replace(',','.'));
+                    if(!isNaN(val)) newData.saldo_disponivel = val;
+                }
+                else if(String(row[3]).includes("Crédito") && String(row[2]).includes("1.0")) {
+                    let val = parseFloat(String(row[5]).replace(',','.'));
+                    if(!isNaN(val)) newData.total_credito = val;
+                }
+                else if(String(row[3]).includes("Débito") && String(row[2]).includes("2.0")) {
+                    let val = parseFloat(String(row[5]).replace(',','.'));
+                    if(!isNaN(val)) newData.total_debito = val;
+                    debitoStart = true;
+                }
+
+                // Créditos
+                if(String(row[3]).includes("Saldo verba")) {
+                    let val = parseFloat(String(row[5]).replace(',','.'));
+                    if(!isNaN(val)) newData.creditos.push({desc: row[3], valor: val});
+                }
+                if(String(row[2]) === "Verba MKT") {
+                    let desc = row[3] + (row[4] ? " (" + row[4] + ")" : "");
+                    let valStr = row[6] ? row[6] : row[5];
+                    let val = parseFloat(String(valStr).replace(',','.'));
+                    if(!isNaN(val)) newData.creditos.push({desc: desc, valor: val});
+                }
+
+                // Débitos
+                if(debitoStart) {
+                    let dataCol = String(row[2]).trim();
+                    let descCol = String(row[3]).trim();
+                    let valStr = String(row[5]).trim();
+
+                    if(dataCol && descCol && descCol !== "Eventos Realizados" && descCol !== "Débito" && !rowStr.includes("2.0")) {
+                        let val = 0;
+                        if(valStr !== "???" && valStr !== "") {
+                            let parsed = parseFloat(valStr.replace(',','.'));
+                            if(!isNaN(parsed)) val = parsed;
+                        }
+
+                        newData.debitos.push({
+                            data: dataCol,
+                            acao: descCol,
+                            valor: val,
+                            status: val > 0 ? "Realizado" : "Pendente"
+                        });
+                    }
+                }
+            }
+
+            return newData;
+        }
+
+        // Handle file upload
+        document.getElementById('csv-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('last-updated').innerText = `Visualizando dados carregados do arquivo: ${file.name}`;
+
+            Papa.parse(file, {
+                complete: function(results) {
+                    const parsedData = parsePacaembuCSV(results);
+                    console.log("Parsed custom CSV:", parsedData);
+                    renderDashboard(parsedData);
+                    alert("Dashboard atualizado com os dados da nova planilha com sucesso!");
+                }
+            });
+        });
+
+        // Initialize dashboard with python-injected 2026 data
+        window.onload = () => {
+            renderDashboard(initialData);
+        };
+
+    </script>
+</body>
+</html>
